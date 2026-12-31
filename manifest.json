@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BiliBili Dark Mode",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "เปิด Dark Mode ที่มีอยู่ใน BiliBili และจำค่าที่เลือกไว้",
   "icons": {
     "16": "icons/icon-16.png",

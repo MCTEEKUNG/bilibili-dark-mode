@@ -1,20 +1,51 @@
 const api = globalThis.browser ?? globalThis.chrome;
-let darkModeEnabled = false;
+let enabled = false;
+let addedNightMode = false;
+let changedDuringStartup = false;
 
-function applyDarkMode(enabled) {
-  darkModeEnabled = Boolean(enabled);
-  document.documentElement.classList.toggle("night-mode", darkModeEnabled);
-  document.documentElement.style.colorScheme = darkModeEnabled ? "dark" : "light";
+function ensureTheme() {
+  const root = document.documentElement;
+  if (!root.classList.contains("night-mode")) {
+    addedNightMode = true;
+    root.classList.add("night-mode");
+  }
 }
 
-new MutationObserver(() => {
-  if (darkModeEnabled && !document.documentElement.classList.contains("night-mode")) {
-    document.documentElement.classList.add("night-mode");
+const observer = new MutationObserver(ensureTheme);
+
+function applyDarkMode(value) {
+  const root = document.documentElement;
+  if (!root || enabled === value) return;
+  enabled = value;
+  root.toggleAttribute("data-bili-dark", enabled);
+  if (enabled) {
+    ensureTheme();
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+  } else {
+    observer.disconnect();
+    if (addedNightMode) root.classList.remove("night-mode");
+    addedNightMode = false;
   }
-}).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+}
 
-api.storage.local.get({ darkMode: true }).then(({ darkMode }) => applyDarkMode(darkMode));
+function start() {
+  api.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes.darkMode) return;
+    changedDuringStartup = true;
+    applyDarkMode(changes.darkMode.newValue ?? true);
+  });
+  api.storage.local.get({ darkMode: true }).then(({ darkMode }) => {
+    if (!changedDuringStartup) applyDarkMode(darkMode);
+  });
+}
 
-api.storage.onChanged.addListener(changes => {
-  if (changes.darkMode) applyDarkMode(changes.darkMode.newValue);
-});
+if (document.documentElement) {
+  start();
+} else {
+  const ready = new MutationObserver(() => {
+    if (!document.documentElement) return;
+    ready.disconnect();
+    start();
+  });
+  ready.observe(document, { childList: true });
+}

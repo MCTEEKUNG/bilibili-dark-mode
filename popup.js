@@ -7,10 +7,21 @@ function render(enabled) {
   status.textContent = enabled ? "เปิดใช้งานบน BiliBili" : "ปิดใช้งาน";
 }
 
-api.storage.local.get({ darkMode: true }).then(({ darkMode }) => render(darkMode));
+toggle.disabled = true;
+api.storage.local.get({ darkMode: true }).then(({ darkMode }) => {
+  render(darkMode);
+  toggle.disabled = false;
+});
+
+api.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.darkMode) render(changes.darkMode.newValue ?? true);
+});
 
 toggle.addEventListener("change", () => {
   const darkMode = toggle.checked;
   render(darkMode);
-  api.storage.local.set({ darkMode });
+  api.storage.local.set({ darkMode }).catch(() => {
+    render(!darkMode);
+    status.textContent = "บันทึกไม่สำเร็จ ลองอีกครั้ง";
+  });
 });
